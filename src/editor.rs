@@ -1,36 +1,45 @@
-use crossterm::event::{ read, Event::Key, KeyCode::Char};
+use crossterm::event::{ read, Event::Key, KeyCode::Char, KeyEvent, KeyModifiers};
 use crossterm::terminal::{disable_raw_mode, enable_raw_mode};
 
 pub struct Editor {
-
+    should_quit: bool,
 }
 
 impl Editor {
     pub fn default() -> Self {
-        Editor{}
+        Editor{should_quit: false}
     }
 
-    pub fn run(&self) {
+    pub fn run(& mut self) {
+        if let Err(err) = self.repl() {
+            panic!("{err:#?}");
+        }
+
+        print!("Goodbye.\r\n");
+    }
+
+    pub fn repl(&mut self) -> Result<(), std::io::Error> {
         enable_raw_mode().unwrap();
         loop {
-            match read() {
-                Ok(Key(event)) => {
-                    println!("{:?} \r", event);
+            if let Key(KeyEvent {
+                code, modifiers, kind, state
+            }) = read()? {
+                println!("Code: {code:?} Modifiers: {modifiers:?} Kind: {kind:?} State: {state:?} \r");
 
-                    match event.code {
-                        Char(c) => {
-                            if c == 'q' {
-                                break;
-                            }
-                        },
-                        _ => (),
-                        
+                match code {
+                    Char('q') if modifiers == KeyModifiers::CONTROL => {
+                        self.should_quit = true;
                     }
-                },
-                Err(err) => println!("Error: {}", err),
-                _ => ()
+                    _ => (),
+                }
             }
-        }
-        disable_raw_mode().unwrap();
+            if self.should_quit {
+                break;
+            }
+
     }
+        disable_raw_mode()?;
+        Ok(())
+}
+
 }
