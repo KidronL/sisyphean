@@ -1,37 +1,59 @@
-use std::io::{self, Read};
+
+use crossterm::event::{ read, Event::Key, KeyCode::Char, KeyEvent, KeyModifiers};
 use crossterm::terminal::{disable_raw_mode, enable_raw_mode};
 
 pub struct Editor {
+    should_quit: bool,
 
 }
 
 impl Editor {
     pub fn default() -> Self {
 
-        Editor{}
+        Editor{should_quit: false}
 
     }
 
-    pub fn run(&self){
+    pub fn run(&mut self){
 
-        enable_raw_mode().unwrap();
-        for b in io::stdin().bytes() {
-            match b {
-                Ok(b) => {
-                    let c = b as char;
+        if let Err(err) = self.repl() {
+            panic!("{err:#?}");
+        }
+        print!("Goodbye.\r\n");
+    }
 
-                    if c.is_control() {
-                        println!("Binary: {0:08b} ASCII: {0:#03} \r", b);
-                    } else {
-                        println!("Binary: {0:08b} ASCII: {0:#03} Character: {1:#?}\r", b, c);
+    fn repl(&mut self) -> Result<(), std::io::Error> {
+
+        enable_raw_mode()?;
+
+        loop {
+            if let Key(KeyEvent {
+                code, modifiers, kind, state
+            }) = read()?
+
+            {
+                println!("Code: {code:?} Modifiers: {modifiers:?} Kind: {kind:?} State: {state:?} \r");
+
+                match code {
+                    Char('q') if modifiers == KeyModifiers::CONTROL => {
+                        self.should_quit = true;
                     }
-                    if c == 'q' {
-                        break;
-                    }
+
+                    _ => (),
                 }
-                Err(err) => println!("Error: {}", err),
+
+                if self.should_quit {
+                    break Ok(());
+
+                }
+
+                disable_raw_mode()?;
+                return Ok(())
             }
         }
-        disable_raw_mode().unwrap();
+
+
+        
     }
+
 }
